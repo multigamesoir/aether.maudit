@@ -79,7 +79,7 @@ let coins=0,runCoins=0,ARL=1,heroOwned={},shopOpen=false,shopMsg=null,shopMsgT=0
 const aSpd=l=>1+.12*((l??ARL)-1),aDmg=l=>1+.4*((l??ARL)-1),aRate=l=>aSpd(l)/1.1333;
 /* Héros à vendre : { u:'id de l unité (voir tableau U)', cost:prix }  -> verrouillés tant qu ils ne sont pas achetés. Vide = tous dispo. */
 const SHOP_HEROES=[{u:'el',cost:50},{u:'ar',cost:75},{u:'wa',cost:100},{u:'eb',cost:100},{u:'bl',cost:100},{u:'dr',cost:150},{u:'che',cost:250},{u:'tw',cost:300},{u:'fi',cost:300},{u:'xb',cost:400},{u:'li',cost:500},{u:'pa',cost:600},{u:'dk',cost:700},{u:'nb',cost:800},{u:'kh',cost:800},{u:'vi',cost:800},{u:'kg',cost:1000},{u:'elf',cost:900}];
-const visAll=()=>side=='a'?AU.map((u,i)=>i).filter(i=>aOwn(AU[i])):U.map((u,i)=>i).filter(i=>!isLocked(U[i])&&!banR(i)&&!(PVP.on&&U[i].elf));
+const visAll=()=>side=='a'?AU.map((u,i)=>i).filter(i=>aOwn(AU[i])):U.map((u,i)=>i).filter(i=>!isLocked(U[i])&&!banR(i));
 let teamK=[],teamA=[];/* équipe choisie (indices dans U / AU), dans l'ordre des cases */
 const vis=()=>{const a=visAll(),t=side=='a'?teamA:teamK;if(!t.length||(side=='a'&&mode=='level'&&!PVP.on&&NM[lvl]&&NM[lvl].all))return a;const r=t.filter(i=>a.includes(i));return r.length?r:a};let shopTab=0;
 const UNIQ=['sw'];
@@ -359,6 +359,7 @@ const ELF_UP=[
 const ELFX={},ELF={fx:[],zones:[],ev:[],clr(){this.fx.length=0;this.zones.length=0;this.ev.length=0}};
 const ELF_FX={shower:{fps:14,ax:128},entangle:{fps:12,ax:135},poison:{fps:12,ax:135},beam:{fps:16,ax:0},arrow:{fps:1,ax:144}};
 const elfCur=()=>elfUp[elfEq]?elfEq:'';
+const elfKey=a=>a.elfK!=null?a.elfK:elfCur();
 /* y de dessin d'un effet aligné sur la LIGNE DE TIR (la flèche de l'effet est à la ligne 62 du cadre) : jamais en l'air */
 function elfFxAdd(k,x,y,o){const im=ELFX[k];if(!im)return null;const f=ELF_FX[k],e=Object.assign({k,im,fw:256,fps:f.fps,ax:f.ax,x,y,t:0,s:EF_S,n:im.width/256|0},o||{});ELF.fx.push(e);return e}
 function elfTick(dt){const E=ELF;for(const e of E.ev)e.t-=dt;const due=E.ev.filter(e=>e.t<=0);E.ev=E.ev.filter(e=>e.t>0);due.forEach(e=>e.f());
@@ -373,7 +374,7 @@ const elfOk=z=>z.st!='dead'&&!z.d.obk&&RAR_Z[z.ty]!='l'&&RAR_Z[z.ty]!='u';
 function elfNear(a,ok){let t=null,d=1e9;for(const z of zs){if(z.st=='dead'||z.d.obk||(ok&&!ok(z)))continue;const q=z.x-a.x;if(q>-40&&q<d){d=q;t=z}}return t}
 function elfStart(a,k,hf,fps){a.st='atk';a.t=0;a.hn=0;a.ak=k;a.afps=fps;a.hf=[hf];a.weak=0;a.slam=0;a.ob=0;a.elfDone=1}
 /* l'ulti est demandé par un CLIC sur l'Elfe (a.elfQ), lancé dès qu'une cible existe, 1 seule fois (a.elfDone) */
-function elfUpd(a,dt,tg,td){const k=elfCur();if(!k||a.elfDone||!a.elfQ)return false;
+function elfUpd(a,dt,tg,td){const k=elfKey(a);if(!k||a.elfDone||!a.elfQ)return false;
  if(k=='shield'){for(const z of zs)if(z.st!='dead'&&!z.d.obk&&!z.d.fly&&Math.abs(z.x-a.x)<EF_CONTACT){a.elfQ=0;elfStart(a,'shield',6,16);a.elfInv=19/16+.25;return true}return false}
  if(!tg||td>780)return false;
  if(k=='mush'){const t=elfNear(a,elfOk);if(!t||t.x-a.x>780)return false;a.elfQ=0;a.elfT=t;elfStart(a,'mush',9,14);return true}
@@ -382,16 +383,15 @@ function elfUpd(a,dt,tg,td){const k=elfCur();if(!k||a.elfDone||!a.elfQ)return fa
  if(k=='pierce'){a.elfQ=0;elfStart(a,'pierce',9,14);return true}
  return false}
 /* clic sur l'Elfe = ulti (1x par Elfe) */
-function elfClick(e){if(state!='play'||paused||side!='k'||PVP.on||e.target!==cv)return;const[x,y]=pt(e);if(y>=CY)return;
+function elfClick(e){if(state!='play'||paused||e.target!==cv)return;const duel=PVP.on;if(duel?PVP.me!='k':side!='k')return;if(typeof eqSel!='undefined'&&eqSel>=0)return;const[x,y]=pt(e);if(y>=CY)return;
  const wy=H+(y-H)/zoom;let best=null,bd=1e9;
- for(const a of A){if(!a.u.elf||a.st=='dead'||a.st=='spawn'||a.elfDone||a.elfQ||!elfCur())continue;const sx=(a.x-cam.x-W/2)*zoom+W/2;
+ for(const a of A){if(!a.u.elf||a.st=='dead'||a.st=='spawn'||a.elfDone||a.elfQ||!elfKey(a))continue;const sx=(a.x-cam.x-W/2)*zoom+W/2;
   if(Math.abs(x-sx)<70*zoom&&wy>a.y-a.u.hh-30&&wy<a.y+25){const d=Math.abs(x-sx);if(d<bd){bd=d;best=a}}}
- if(!best)return;e.stopImmediatePropagation();e.preventDefault();best.elfQ=1;sfx.pick();
- pop(elfCur()=='shield'?'BOUCLIER ARMÉ':'ULTI !',best.x,best.y-best.u.hh-45,'#9dff7a')}
+ if(!best)return;e.stopImmediatePropagation();e.preventDefault();sfx.pick();
+ if(duel){if(!best.id)best.id=++PVP.nid;if(PVP.role=='guest')best.elfQ=true;PVP.sendCmd({c:'u',id:best.id})}else best.elfQ=1}
 window.addEventListener('pointerdown',elfClick,true);
-function elfMarks(){if(!elfCur())return;for(const a of A){if(!a.u.elf||a.st=='dead'||a.st=='spawn'||a.elfDone)continue;const sx=a.x-cam.x;if(sx<VX0-60||sx>VX1+60)continue;
-  const p=.6+.4*Math.sin(T*6);ctx.save();ctx.globalAlpha=a.elfQ?.8:p;ctx.strokeStyle=a.elfQ?'#ffd45a':'#7dff9a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(sx,a.y,38+p*5,12+p*2,0,0,7);ctx.stroke();ctx.restore();
-  txt(a.elfQ?(elfCur()=='shield'?'ARMÉ':'EN ATTENTE'):'CLIC = ULTI',sx,a.y-a.u.hh-14,7,a.elfQ?'#ffd45a':'#9dff7a','center')}}
+function elfMarks(){if(PVP.on&&PVP.me!='k')return;for(const a of A){if(!a.u.elf||a.st=='dead'||a.st=='spawn'||a.elfDone||!elfKey(a))continue;const sx=a.x-cam.x;if(sx<VX0-60||sx>VX1+60)continue;
+  const p=.6+.4*Math.sin(T*6);ctx.save();ctx.globalAlpha=a.elfQ?.8:p;ctx.strokeStyle=a.elfQ?'#ffd45a':'#7dff9a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(sx,a.y,38+p*5,12+p*2,0,0,7);ctx.stroke();ctx.restore()}}
 function elfSpores(x,y,c){for(let i=0;i<14;i++)PV_ps({x:x+rnd(-20,20),y:y-rnd(20,110),vx:rnd(-90,90),vy:rnd(-260,-60),l:rnd(.4,.9),c:Math.random()<.5?c:'#ffffff',s:3+Math.random()*3|0})}
 function elfShroom(z){const N=ZT[0];z.ty=0;z.d=N;z.hp=z.mhp=N.hp;z.st='move';z.t=0;z.cd=.6;z.vx=0;z.h=0;z.hb=0;z.sg=0;z.sgT=0;z.hcd=0;z.slow=0;z.fl=1;z.hn=0;z.dir=-1;z.sp=N.sp*rnd(.95,1.05);z.rage=0;z.root=0;z.gd=false;z.haste=0;
  pop('CHAMPIGNON !',z.x,z.y-130,'#b6ff7a');elfSpores(z.x,z.y,'#b6ff7a')}
@@ -425,7 +425,7 @@ function elfHit(a){const k=a.ak,u=a.u;
   for(const z of zs.slice())if(z.st!='dead'&&!z.d.obk&&z.x>a.x-20)hurtZ(z,EF_DMG.pierce,260,1,5,1);return true}
  return false}
 /* ----- achat / améliorations (fenêtre HTML) ----- */
-function elfModalClose(){const m=document.getElementById('elf-modal');if(m)m.remove()}
+function elfModalClose(){const m=document.getElementById('elf-modal');if(m)m.remove();try{if(window.PVP&&PVP.inLobby&&typeof PVP.refreshRoom=='function')PVP.refreshRoom()}catch(e){}}
 function elfModal(mode){elfModalClose();const css=(e,s)=>{e.style.cssText=s;return e};
  const root=css(document.createElement('div'),'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;font-family:"Press Start 2P",monospace;color:#fff');root.id='elf-modal';
  const box=css(document.createElement('div'),'width:min(720px,94vw);max-height:92vh;overflow:auto;background:#141a2c;border:3px solid #ffd45a;padding:18px;box-sizing:border-box');root.appendChild(box);
@@ -503,7 +503,7 @@ function mkAlly(u){const o=mkAlly0(u);o.gd=[];if(u.tw){o.lm=1e9;o.ob=0}if(u.duch
  if(u.pal){o.gd.push(o);o.cb=0;let n=0;for(const q of A){if(q.st=='dead')continue;q.gd=q.gd||[];if(!q.gd.length)q.gd.push(o);n++;goldSparks(q.x,q.y,10,q.u.hh*.8)}
   ring(o.x,o.y-60,'rgba(255,215,90,',560);ring(o.x,o.y-60,'rgba(255,245,170,',360);pop('BÉNÉDICTION DORÉE',o.x,o.y-o.u.hh-30,'#ffd23f');goldSparks(o.x,o.y,22,o.u.hh)}
  if(u.eb){o.gd.push(o);o.bcd=2;o.ocd=1.5;ebPillar(o,0,1.1)}
- if(u.elf){o.nb=0;o.elfDone=0;o.elfQ=0;o.elfInv=0;o.lm=EF_MID+rnd(-15,15)}
+ if(u.elf){o.nb=0;o.elfDone=0;o.elfQ=0;o.elfInv=0;o.lm=EF_MID+rnd(-15,15);o.elfK=PVP.on?(PVP.elfU||''):elfCur()}
  if(u.dr){o.lm=LIM-rnd(210,270);o.drc=0;o.hc=0}
  if(u.xb){o.lm=LIM-rnd(170,250);o.cmb=0}
  /* les allies invoques apres un Paladin n'ont PAS de bouclier dore */
@@ -1970,6 +1970,7 @@ const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
     </div>
     <h2>2. COMPOSE TON ÉQUIPE</h2>
     <button class="pvb big green" id="pv-team">CHOISIR MON ÉQUIPE</button>
+    <button class="pvb gold" id="pv-elfu" style="display:none;width:100%;margin-top:8px">ULTI DE L'ELFE</button>
     <div id="pv-status"></div>
     <div id="pv-cdn"></div>
     <div class="pv-row"><button class="pvb red sm" id="pv-leave">QUITTER LA ROOM</button></div>
@@ -2214,6 +2215,7 @@ function renderRoom(){
   card($('pv-p-guest'),V.gn,V.gc,V.gr,!host,'INVITÉ',V.gi,V.gg);
   const open=V.ph=='room';
   for(const c of['k','a']){const b=$('pv-camp-'+c);b.classList.toggle('sel',mc==c);b.disabled=!open||oc==c||(myReady&&mc!=c&&false)}
+  {const eb=$('pv-elfu');if(eb){const eu=ELF_UP.find(u=>u.k==elfCur());eb.style.display=(mc=='k'&&heroOwned.elf)?'':'none';eb.disabled=!open;eb.textContent='ULTI DE L\'ELFE : '+(eu?eu.n:'AUCUN (CHOISIR)')}}
   const tb=$('pv-team');
   tb.disabled=!open||!mc;
   tb.textContent=!mc?'CHOISIS D\'ABORD UN CAMP':myReady?'ÉQUIPE PRÊTE ✓  (MODIFIER)':'CHOISIR MON ÉQUIPE';
@@ -2235,9 +2237,10 @@ function lbClaim(role,c){
   lbPush();
 }
 function validTeam(c,t){if(!Array.isArray(t)||t.length<1||t.length>5)return false;const n=c=='a'?AU.length:U.length;return t.every((v,i)=>Number.isInteger(v)&&v>=0&&v<n&&t.indexOf(v)==i)}
-function lbTeam(role,t){
+function lbTeam(role,t,eu){
   const L=P.L;if(L.ph!='room')return;const c=role=='host'?L.hc:L.gc;if(!c||!validTeam(c,t))return;
-  if(role=='host')L.ht=t.slice();else L.gt=t.slice();
+  const ku=ELF_UP.some(u=>u.k==eu)?eu:'';
+  if(role=='host'){L.ht=t.slice();L.hu=ku}else{L.gt=t.slice();L.gu=ku}
   lbPush();lbCheckStart();
 }
 function lbUnready(role){const L=P.L;if(L.ph!='room')return;if(role=='host')L.ht=null;else L.gt=null;lbPush()}
@@ -2251,7 +2254,7 @@ function lbCheckStart(){
   },1000);
 }
 function startMatchHost(){
-  const L=P.L,teams={};teams[L.hc]=L.ht;teams[L.gc]=L.gt;
+  const L=P.L,teams={};teams[L.hc]=L.ht;teams[L.gc]=L.gt;P.elfU=(L.hc=='k'?L.hu:L.gu)||'';
   L.ph='play';L.cd=0;P.V=pub();
   NET.send({t:'start',teams,hn:L.hn,gn:L.gn,hg:L.hg,gg:L.gg,hc:L.hc,gc:L.gc,sk:[SKT,SKA]});
   begin(teams);
@@ -2262,7 +2265,7 @@ function pickTeam(){
   keep();side=c;P.inLobby=true;showPanel(null);
   openTeam(()=>{
     const t=(c=='a'?teamA:teamK).slice();showPanel('room');
-    if(host)lbTeam('host',t);else NET.send({t:'team',team:t});
+    const eu=elfCur();if(host)lbTeam('host',t,eu);else NET.send({t:'team',team:t,eu});
   },'DUEL 1V1 - '+campName(c));
 }
 P.teamCancelled=()=>{if(P.phase=='room')showPanel('room')};
@@ -2299,7 +2302,7 @@ function onData(m){
     case 'hello':if(P.role=='host'){P.L.gn=String(m.name||'Invité').slice(0,12);P.L.gg=nsn(m.glow);skSet(m.tk,m.ak);P.oppName=P.L.gn;P.oppGlow=P.L.gg;lbPush()}break;
     case 'skin':if(P.role=='host')skSet(m.tk,m.ak);break;
     case 'claim':if(P.role=='host')lbClaim('guest',m.c);break;
-    case 'team':if(P.role=='host')lbTeam('guest',m.team);break;
+    case 'team':if(P.role=='host')lbTeam('guest',m.team,m.eu);break;
     case 'unready':if(P.role=='host')lbUnready('guest');break;
     case 'cmd':if(P.role=='host'&&P.phase=='play')execCmd(P.L.gc,m.c);break;
     /* --- invité reçoit --- */
@@ -2332,13 +2335,15 @@ function begin(teams){
 
 /* ---------------------------------------------------------------- ORDRES */
 function sendCmd(c){if(P.role=='host')execCmd(P.me,c);else NET.send({t:'cmd',c})}
+P.sendCmd=sendCmd;
+P.refreshRoom=()=>renderRoom();
 function withSim(fn){const sv=[side,mode,wave];side='a';mode='pvp';wave=1;PVP.rec=true;try{fn()}finally{side=sv[0];mode=sv[1];wave=sv[2];PVP.rec=false}}
 function execCmd(camp,c){
   if(P.phase!='play'||P.winner||!c)return;
   if(c.c=='s'){
     const team=camp=='k'?teamK:teamA;if(!team.includes(c.i))return;
     if(camp=='k'){const u=U[c.i];if(!u||P.cd.k[c.i]>0||P.mana.k<u.cost*kMul())return;if(u.tw&&(c.x==null||!twOk(+c.x)||twOn()))return;P.mana.k-=u.cost*kMul();P.cd.k[c.i]=u.cd;
-      withSim(()=>{const a=mkAlly(u);a.lm=OBX-110-(u.spell?rnd(80,160):0);if(u.tw){a.lm=1e9;a.x=twX(+c.x);a.y=TW_Y}A.push(a)})}
+      withSim(()=>{const a=mkAlly(u);a.lm=OBX-110-(u.spell?rnd(80,160):0);if(u.elf)a.lm=EF_MID+rnd(-15,15);if(u.tw){a.lm=1e9;a.x=twX(+c.x);a.y=TW_Y}A.push(a)})}
     else{const u=AU[c.i];if(!u||P.cd.a[c.i]>0||P.mana.a<u.c)return;if(u.t==29&&(c.x==null||!obkOk(+c.x)||obkOn()))return;P.mana.a-=u.c;P.cd.a[c.i]=u.cd;
       withSim(()=>{if(u.t==19)spawnNecro();else if(u.t==21)spawn(22);else if(u.t==23)spawnMaud(c.x==null?null:+c.x);else if(u.t==29)spawnObk(+c.x);else if(u.t==25)spawnSkArmy();else for(let k=0;k<(u.t==16?5:1);k++)spawn(u.t)})}
   }else if(c.c=='e'){
@@ -2356,6 +2361,9 @@ function execCmd(camp,c){
   }else if(c.c=='p'){
     if(camp!='a')return;const i=c.i,s=SP[i];if(!s||SCD[i]>0||P.mana.a<s.c)return;
     const x=clamp(+c.x||0,CX+60,WW-20);P.mana.a-=s.c;SCD[i]=s.cd;withSim(()=>{if(i==0)castLt(x);else castNc(x)});
+  }else if(c.c=='u'){
+    if(camp!='k')return;const a=A.find(q=>q.id===c.id);
+    if(!a||!a.u.elf||a.st=='dead'||a.st=='spawn'||a.elfDone||a.elfQ||!a.elfK)return;a.elfQ=1;
   }
 }
 P.uiSummon=function(i,wx){
@@ -2409,8 +2417,9 @@ function stepHost(dt){
   if(P.snapAcc>=1/CFG.snapHz){P.snapAcc=0;sendSnap()}
 }
 const FAk=A=>A;
-function encA(a){if(!a.id)a.id=++P.nid;return[a.id,P.uIdx.get(a.u),r1(a.x),r1(a.y),a.st,r2(a.t),r2(a.fl),r2(a.fade),r2(a.stun),a.mv?1:0,a.ak,a.afps,r1(a.hp),a.mhp,r2(a.haste||0),a.gd?a.gd.length:0,a.cmb?1:0,a.slw>0?1:0,r2(a.gs||1),r2(a.ob||0)]}
+function encA(a){if(!a.id)a.id=++P.nid;return[a.id,P.uIdx.get(a.u),r1(a.x),r1(a.y),a.st,r2(a.t),r2(a.fl),r2(a.fade),r2(a.stun),a.mv?1:0,a.ak,a.afps,r1(a.hp),a.mhp,r2(a.haste||0),a.gd?a.gd.length:0,a.cmb?1:0,a.slw>0?1:0,r2(a.gs||1),r2(a.ob||0),a.elfDone?1:0,a.elfQ?1:0,a.elfK||'']}
 function encZ(z){if(!z.id)z.id=++P.nid;return[z.id,z.ty,r1(z.x),r1(z.y),z.st,r2(z.t),r2(z.ht),r2(z.mat||0),r1(z.h||0),r2(z.fade),z.dir,r2(z.fl),r2(z.slow||0),r2(z.haste||0),z.gd?1:0,z.mv?1:0,r1(z.sp),z.a2?1:0,r1(z.hp),r1(z.mhp),r2(z.ob||0)]}
+function encEf(e){const zid=e.z?(e.z.id||(e.z.id=++P.nid)):0;return[e.k,r1(e.x),r1(e.y),r2(e.t),e.ln==null?-1:e.ln,r2(e.s),e.tiles||1,zid,e.pj?1:0,e.life?r2(e.life):0]}
 function encPrim(o){const r={};for(const k in o){const v=o[k],t=typeof v;if(t=='number')r[k]=Math.round(v*10)/10;else if(t=='string'||t=='boolean')r[k]=v}return r}
 function sendSnap(){
   if(!NET.open)return;
@@ -2418,7 +2427,7 @@ function sendSnap(){
   const m={t:'snap',n:++P.seq,A:A.map(encA),Z:zs.map(encZ),bl:bl.map(encPrim),ew:EW.map(encPrim),
     c:[r1(castle.hp),castle.mhp,r2(castle.fl),castle.dead?1:0,r2(castle.dtm||0)],o:[r1(obH),obM,r2(obP)],ar:[arch.st,r2(arch.t)],
     mn:[r1(P.mana.k),r1(P.mana.a)],cd:[P.cd.k.map(r1),P.cd.a.map(r1)],ec:[P.ecd.k.map(r1),P.ecd.a.map(r1)],sc:SCD.map(r1),
-    sh:r1(P.shMax),fl:r2(P.flMax),sk:[SKT,SKA],ev};
+    sh:r1(P.shMax),fl:r2(P.flMax),sk:[SKT,SKA],ef:ELF.fx.map(encEf),ez:ELF.zones.map(o=>[r1(o.x),r1(o.y),r2(o.l),r2(o.age),o.r]),ev};
   P.shMax=0;P.flMax=0;NET.send(m);
 }
 
@@ -2430,7 +2439,7 @@ function applySnap(m){
      if(!e){const u=U[r[1]];e={id,u,m:u.m=='kn'?'kn0':u.m,x:r[2],y:r[3],gd:[],slc:0,hn:0,combo:0,vx:0,hf:[]};P.gA.set(id,e)}
      e.px=r[2];e.py=r[3];if(Math.abs(e.px-e.x)>260)e.x=e.px;e.y=e.py;
      e.st=r[4];e.t=r[5];e.fl=r[6];e.fade=r[7];e.stun=r[8];e.mv=!!r[9];e.ak=r[10];e.afps=r[11];e.hp=r[12];e.mhp=r[13];e.haste=r[14];
-     if(e.gd.length!=r[15])e.gd=new Array(r[15]).fill(0);e.cmb=!!r[16];e.slw=r[17]?1:0;e.gs=r[18]||1;e.ob=r[19]||0;out.push(e)}
+     if(e.gd.length!=r[15])e.gd=new Array(r[15]).fill(0);e.cmb=!!r[16];e.slw=r[17]?1:0;e.gs=r[18]||1;e.ob=r[19]||0;e.elfDone=!!r[20];e.elfQ=!!r[21];e.elfK=r[22]||'';out.push(e)}
    for(const id of[...P.gA.keys()])if(!seen.has(id))P.gA.delete(id);A=out}
   {const seen=new Set(),out=[];
    for(const r of m.Z){const id=r[0];seen.add(id);let e=P.gZ.get(id);
@@ -2438,6 +2447,9 @@ function applySnap(m){
      e.ty=r[1];e.d=ZT[e.ty];e.px=r[2];if(Math.abs(e.px-e.x)>260)e.x=e.px;e.y=r[3];
      e.st=r[4];e.t=r[5];e.ht=r[6];e.mat=r[7];e.h=r[8];e.fade=r[9];e.dir=r[10];e.fl=r[11];e.slow=r[12];e.haste=r[13];e.gd=!!r[14];e.mv=!!r[15];e.sp=r[16];e.a2=!!r[17];e.hp=r[18];e.mhp=r[19];e.ob=r[20]||0;out.push(e)}
    for(const id of[...P.gZ.keys()])if(!seen.has(id))P.gZ.delete(id);zs=out}
+  {const F=ELF.fx;F.length=0;for(const r of(m.ef||[])){const f=ELF_FX[r[0]],im=ELFX[r[0]];if(!f||!im)continue;let z=null;if(r[7]){z=P.gZ.get(r[7]);if(!z)continue}
+     F.push({k:r[0],im,fw:256,fps:f.fps,ax:f.ax,x:r[1],y:r[2],t:r[3],s:r[5],n:im.width/256|0,ln:r[4]<0?null:r[4],tiles:r[6],z,pj:r[8]?{}:undefined,life:r[9]||undefined})}
+   const Zn=ELF.zones;Zn.length=0;for(const r of(m.ez||[]))Zn.push({x:r[0],y:r[1],l:r[2],age:r[3],r:r[4]})}
   bl=m.bl;EW=m.ew;
   castle.hp=m.c[0];castle.mhp=m.c[1];castle.fl=Math.max(castle.fl,m.c[2]);castle.dead=m.c[3]?1:0;castle.dtm=m.c[4];
   obH=m.o[0];obM=m.o[1];obP=Math.max(obP,m.o[2]);arch.st=m.ar[0];arch.t=m.ar[1];
@@ -2456,6 +2468,7 @@ function stepGuest(dt){
   spl.forEach(e=>e.t+=dt);spl=spl.filter(e=>e.t<e.d);
   for(const o of au)o.l-=dt;au=au.filter(o=>o.l>0);
   for(const w of EW){w.t+=dt;w.fl=Math.max(0,w.fl-dt*4);if(w.st=='dead'&&w.t>.45)w.fade-=dt*2.2}
+  for(const e of ELF.fx){e.t+=dt;if(e.pj)e.x+=1500*dt}for(const o of ELF.zones){o.l-=dt;o.age+=dt}
 }
 
 /* ---------------------------------------------------------------- BOUCLE LOCALE */
@@ -2682,6 +2695,7 @@ function init(){
   click('pv-copylink',()=>copy(location.origin+location.pathname+'#room='+P.code+(NET.kind=='local'?'&local=1':''),'Lien copié !'));
   for(const c of['k','a'])click('pv-camp-'+c,()=>{if(P.role=='host')lbClaim('host',c);else NET.send({t:'claim',c})});
   click('pv-team',pickTeam);
+  click('pv-elfu',()=>{const host=P.role=='host';if(host?P.V.hr:P.V.gr){host?lbUnready('host'):NET.send({t:'unready'})}elfModal('manage')});
   click('pv-leave',leave);
   click('pv-end-room',()=>backToRoom());
   click('pv-end-chest',openRewardChest);
