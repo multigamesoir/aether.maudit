@@ -335,10 +335,10 @@ const U=[
   {id:'dk',nm:'La Duchesse',sn:'Duchesse',m:'dk',duch:1,ax:61,fo:48,sc:3.6,hh:175,cost:200,cd:50,hp:80,dmg:3,acd:1.4,rg:100,sp:42,wfps:8,fps:14,hf:[6],seq:['atk'],kb:200,dfps:10,hfps:12,col:'#c9a8ff',ic:1.2},
   /* TOUR DE MANA (ROYAUME, RARE) : 300 pieces / 0 mana / cd 60 s / 80 PV / 0 degats / immobile. +12.5 mana toutes les 5 s (barre de charge) et ralentit les ennemis dans sa zone (aucune delimitation visible). 1 seule a la fois, posee n'importe ou dans le CAMP DU ROYAUME. */
   {id:'tw',nm:'Tour de mana',sn:'Tour',m:'tw',tw:1,ax:32,fo:0,sc:2.2,hh:180,cost:0,cd:60,hp:80,dmg:0,acd:99,rg:0,sp:0,wfps:8,fps:10,hf:[],seq:['atk'],kb:0,dfps:10,hfps:12,col:'#9fb0d8',ic:1},
-  /* BLOB (ROYAUME, RARE) : 60 mana / cd 20 s / 100 pieces / 30 PV / 2 degats / un peu rapide (sp 110).
-     Avance normalement. Au PREMIER ennemi (ou groupe) proche : tourbillon (invulnerable) qui le fait passer DERRIERE eux (une seule fois),
+  /* BLOB (ROYAUME, RARE) : 60 mana / cd 20 s / 100 pieces / 30 PV / 4 degats / un peu rapide (sp 110).
+     Avance normalement. Au PREMIER ennemi (ou groupe) proche : tourbillon (invulnerable) qui le fait passer DERRIERE eux (re-armable apres 7 s),
      puis il se retourne et attaque normalement (morsure sautee). Si plus rien derriere lui, il reprend sa route vers l'avant. */
-  {id:'bl',nm:'Blob',sn:'Blob',m:'bl',bl:1,ax:22,fo:0,sc:3.2,hh:85,cost:60,cd:20,hp:30,dmg:2,acd:.8,rg:70,sp:110,wfps:10,fps:12,hf:[3],seq:['atk'],kb:100,dfps:8,col:'#3fb08a',ic:1.2,pk:.7},
+  {id:'bl',nm:'Blob',sn:'Blob',m:'bl',bl:1,ax:22,fo:0,sc:3.2,hh:85,cost:60,cd:20,hp:30,dmg:4,acd:.8,rg:70,sp:110,wfps:10,fps:12,hf:[3],seq:['atk'],kb:100,dfps:8,col:'#3fb08a',ic:1.2,pk:.7},
   /* ELFE DE FORÊT (ROYAUME, LÉGENDAIRE) : 900 pièces + 1 amélioration (200) / 250 mana / cd 180 s / 100 PV / 4 dégâts. Lent, tire de très loin (rg 820 > Arbalétrier 760). Ulti équipé : 1 seule fois par Elfe (voir bloc ELF). */
   {id:'elf',nm:'Elfe de Forêt',sn:'Elfe',m:'elf',elf:1,spell:'shot',ax:144,fo:0,sc:3.2,hh:150,cost:250,cd:180,hp:100,dmg:4,acd:1.8,rg:820,sp:22,wfps:6,fps:16,hf:[4],seq:['atk'],mrg:60,mdmg:1,kb:120,dfps:12,hfps:12,col:'#7dff9a',ic:1.2}];
 const SD={mw:{idle:'Idle',move:'Run',atk:'Attack1',atk2:'Attack2',hurt:'Hit',dead:'Death'}};
@@ -480,7 +480,7 @@ function ebUpd(a,dt,tg,td){const u=a.u;a.bcd=Math.max(0,(a.bcd||0)-dt);a.ocd=Mat
  if(tg&&a.ocd<=0&&td>u.rg*EB_FAR&&td<EB_ORB){a.st='atk';a.t=0;a.hn=0;a.ak='orb';a.afps=14;a.hf=[4];a.weak=0;a.slam=0;a.ob=0;a.ocd=EB_OCD;return true}
   return false}
 /* ================= BLOB : tourbillon derriere le premier ennemi / groupe ================= */
- const BL_TRIG=260,BL_GAP=170,BL_BACK=520,BL_MAX=400,BL_FR=12,BL_FPS=8;/* BL_MAX = distance max parcourue pendant le tourbillon */
+ const BL_TRIG=260,BL_GAP=170,BL_BACK=520,BL_MAX=400,BL_FR=12,BL_FPS=8,BL_RE=7;/* BL_MAX = distance max parcourue pendant le tourbillon */
  function blUpd(a,dt,tg,td){const u=a.u;
   if(a.rev){/* retourne : attaque le groupe derriere lui, sinon reprend sa route */
    if(tg&&td<=BL_BACK){
@@ -488,17 +488,18 @@ function ebUpd(a,dt,tg,td){const u=a.u;a.bcd=Math.max(0,(a.bcd||0)-dt);a.ocd=Mat
     if(td>u.rg*.8){a.x-=u.sp*dt;a.mv=true}
     return true}
    a.rev=0;return false}
+  if(a.spun&&a.spT!=null&&T-a.spT>=BL_RE){a.spun=0;a.spT=null}/* tourbillon de nouveau dispo apres 7 s */
   if(!a.spun&&tg&&td<=BL_TRIG&&!tg.d.obk){
    const es=zs.filter(z=>z.st!='dead'&&!z.d.obk&&z.x>=tg.x-5).sort((p,q)=>p.x-q.x);
    let last=tg.x;for(const z of es){if(z.x-last<=BL_GAP)last=Math.max(last,z.x);else break}
    const dest=Math.min(a.lm,last+90,a.x+BL_MAX);
-   if(dest<tg.x+60){a.spun=1;return false}
+   if(dest<tg.x+60){a.spun=1;a.spT=T;return false}
    a.spun=1;a.st='atk';a.t=0;a.hn=0;a.ak='spin';a.afps=BL_FPS;a.hf=[];a.weak=0;a.slam=0;a.ob=0;a.sx0=a.x;a.sx1=dest;
    ring(a.x,a.y-30,'rgba(80,230,170,',220);return true}
   return false}
  function blSpin(a,dt){const f=a.t*a.afps,p=Math.min(1,f/BL_FR),e=p;a.x=a.sx0+(a.sx1-a.sx0)*e;a.mv=false;
   if(Math.random()<dt*45)PV_ps({x:a.x+rnd(-22,22),y:a.y-rnd(0,70),vx:rnd(-140,140),vy:rnd(-300,-80),l:rnd(.3,.6),c:Math.random()<.5?'#2fd6a0':'#c8ffe8',s:3+Math.random()*3|0});
-  if(f>=BL_FR){a.x=a.sx1;a.st='move';a.t=0;a.cd=.2;a.afps=a.u.fps;a.hf=a.u.hf;ring(a.x,a.y-30,'rgba(80,230,170,',200)}}
+  if(f>=BL_FR){a.spT=T;a.x=a.sx1;a.st='move';a.t=0;a.cd=.2;a.afps=a.u.fps;a.hf=a.u.hf;ring(a.x,a.y-30,'rgba(80,230,170,',200)}}
 function mkAlly(u){const o=mkAlly0(u);o.gd=[];if(u.tw){o.lm=1e9;o.ob=0}if(u.duch){o.gt=0;o.gs=.42;o.ga=3;o.rs=1}
  if(u.pal){o.gd.push(o);o.cb=0;let n=0;for(const q of A){if(q.st=='dead')continue;q.gd=q.gd||[];if(!q.gd.length)q.gd.push(o);n++;goldSparks(q.x,q.y,10,q.u.hh*.8)}
   ring(o.x,o.y-60,'rgba(255,215,90,',560);ring(o.x,o.y-60,'rgba(255,245,170,',360);pop('BÉNÉDICTION DORÉE',o.x,o.y-o.u.hh-30,'#ffd23f');goldSparks(o.x,o.y,22,o.u.hh)}
@@ -653,7 +654,7 @@ const DESCK={
  vi:["Très lent mais énorme. Sort de glace :","onde de pics qui ralentit 5 s.","À sa mort : aura de glace (ralentit)."],
  pa:["Bénédiction : bouclier doré qui bloque","le prochain coup de chaque allié.","Perdu si le Paladin meurt.","Son marteau repousse les ennemis."],
  dr:["Hors combat : soigne les alliés","autour de lui (+3 PV / 1,5 s).","Face aux ennemis : mur de terre de","100 PV, relancé toutes les 45 s."],
- bl:["Avance un peu vite. Au premier ennemi","(ou groupe) croisé : tourbillon et il","passe derrière eux (1 seule fois, portée","limitée), puis il continue d'avancer."],
+ bl:["Avance un peu vite. Au premier ennemi","(ou groupe) croisé : tourbillon et il","passe derrière eux (portée limitée),","puis avance. Rejouable toutes les 7 s."],
  tw:["Immobile (80 PV). Se pose où tu veux","dans TON camp (1 seule à la fois).","Génère +12,5 mana toutes les 5 s et","ralentit les ennemis autour d'elle."],
  dk:["Naît toute petite et grandit tant qu'elle","est en vie : elle encaisse de mieux en","mieux et frappe de plus en plus fort.","Ne se soigne jamais. Elle s'arrête au stade max."],
  sw:["Lance à allonge. Chaque kill rend","en mana le coût de l'unité tuée","(ex : Sporeux = 50 mana).","Unique : donnée par l'admin."],
